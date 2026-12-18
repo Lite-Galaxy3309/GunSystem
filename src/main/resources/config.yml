@@ -1,0 +1,881 @@
+# ============================================================
+#  GunSystem - 枪械系统配置文件
+#  Paper 1.20.1
+#
+#  修改本文件后使用 /gun reload 重载，无需重启服务器。
+#  如果本文件不存在，插件启动时会自动生成这份默认配置。
+#
+#  提示：所有玩家可见文本都支持颜色代码（& 或 §）
+# ============================================================
+
+# ---------- 全局设置 ----------
+settings:
+  # 是否输出 Debug 信息。
+  # 开启后调试信息会同时发给：
+  #   1) 服务器控制台
+  #   2) 所有在线且拥有 gunsystem.admin 权限的玩家（聊天栏，前缀 [Debug]）
+  # 普通玩家完全看不到这些内容。
+  # 排查问题时临时打开，排查完记得改回 false。
+  debug: false
+  # 开火时是否生成弹道粒子、枪口火焰与命中火花
+  hit-particles: true
+  # 生物受枪击后的无敌帧处理强度（0.0 ~ 1.0）
+  # Minecraft 中生物受伤后有约 10 tick（0.5 秒）的无敌窗口，期间再次受伤会被忽略。
+  # 这个窗口本来就是用来限制高射速武器实际 DPS 的，彻底取消会让步枪超模。
+  #   0.0 = 完全原版，不做任何处理
+  #   0.5 = 免疫窗口减半（10 tick → 5 tick），推荐值
+  #   1.0 = 完全没有无敌帧（每发都必定生效，旧版行为，偏超模）
+  invulnerability-reduction: 0.5
+  # 兼容旧配置的开关。设为 true 时等价于 invulnerability-reduction: 1.0
+  # 建议保持 false，改用上面的比例来调节强度。
+  ignore-invulnerability: false
+  # 玩家手持枪械时是否持续显示 ActionBar 弹药数量
+  actionbar-enabled: true
+  # ActionBar 刷新间隔（单位：tick，20 tick = 1 秒）
+  actionbar-interval: 4
+  # 子弹配方一次合成的默认产出数量（1 ~ 64）
+  # 想统一调整"一次合成出多少发子弹"就改这里；
+  # 某一种子弹想单独设置，就在下面 recipes.<子弹>.result-amount 里覆盖它。
+  # 64 是单堆上限，写更大的值会被自动修正为 64 并在控制台打印警告。
+  default-bullet-amount: 16
+  # 换弹时 ActionBar 进度条的字符
+  reload-bar:
+    symbol: "|"
+    length: 20
+    empty-color: "&8"
+    fill-color: "&a"
+
+# ---------- 后坐力系统 ----------
+# 只改变玩家视角（俯仰角），不会影响位置/跳跃/冲刺/骑乘。
+# 模拟真实压枪：连射时后坐力逐次变大，停火后视角自动平滑压回。
+recoil:
+  # 总开关。false = 完全关闭后坐力（含自动压枪）
+  enabled: true
+  # 每连续射击多少发，后坐力额外增加一次增长
+  growth-interval: 5
+  # 每次增长的比例（0.01 = 1%）
+  # 即：每打 5 发，这一发的后坐力 ×1.01；打 10 发 ×1.02；以此类推
+  growth-percent: 0.01
+  # 连发累积的上限倍率（防止长时间扫射后后坐力失控）
+  max-multiplier: 2.0
+  # 自动压枪：每 tick 固定压回的度数（保证收尾干脆，不会一直差一点点压不回）
+  # 20 tick = 1 秒，所以 0.4 表示约 1 秒压回 8 度
+  recovery-per-tick: 0.4
+  # 自动压枪：每 tick 额外压回"剩余待恢复量"的比例（0.35 = 35%）
+  # 这一项保证恢复速度能跟上连射速度，否则连射会把视角一路顶到天上
+  # 最终每 tick 恢复量 = max(recovery-per-tick, 剩余量 × recovery-percent)
+  recovery-percent: 0.35
+  # 单次开火最多累计多少度待恢复量（防止极端情况下视角被拉飞）
+  max-recovery: 30.0
+  # 连射时视角相对"开火前角度"最多被顶高多少度。
+  # 这是防止"扫完一梭子人已经在看天"的硬上限，建议 20~35
+  max-total-raise: 25.0
+  # 停火多少毫秒后，连发计数清零（500ms 约等于松开右键的间隔）
+  reset-millis: 500
+
+# ---------- 瞄准变焦 ----------
+# ⚠ 本段需要服务器安装 ProtocolLib 才能生效。
+#   没有安装时插件照常启动，只是"真实拉近视野"这一项失效，
+#   瞄准的缓慢 / 减后坐力 / 加射程 / 音效依然正常工作。
+#
+# 每把枪自己的变焦倍率在 weapons.<枪>.zoom 里单独设置。
+zoom:
+  # 总开关
+  enabled: true
+
+  # 瞄准时是否同时施加缓慢效果（模拟端枪稳定）
+  apply-slow: true
+  # 缓慢等级（0 = 缓慢 I，1 = 缓慢 II，……）
+  slow-amplifier: 0
+  # 缓慢持续时间（tick）。实际由插件每 tick 续期维持，
+  # 所以这个值不需要很大——掉线或退出瞄准后效果会自动消失。
+  slow-duration-ticks: 40
+
+  # 瞄准时的后坐力倍率（0.55 = 后坐力降低 45%，模拟端枪抵肩）
+  recoil-multiplier: 0.55
+  # 瞄准时的射程倍率（1.25 = 射程 +25%）
+  range-multiplier: 1.25
+
+  # 允许的变焦倍率区间。每把枪的 zoom 会被夹到这个范围内，
+  # 配置写错（比如 0 或 100）也不会出问题。
+  # 注意：倍率 > 2.0 时插件会使用"负的视野参数"来实现，
+  #       这是 1.20.1 客户端的正常机制，不是 bug。
+  # 建议不要超过 6.0，倍率越高鼠标灵敏度偏差越明显。
+  min: 1.0
+  max: 6.0
+
+  # 变焦状态的重新下发间隔（tick）。
+  # 服务端在切换维度、重生等时刻会重新下发视野数据包，覆盖掉变焦。
+  # 周期性重发一次可以保证变焦不会"掉"。设为 0 表示不主动重发。
+  refresh-interval-ticks: 20
+
+  # 进入 / 退出瞄准的音效
+  in-sound: "ITEM_ARMOR_EQUIP_IRON"
+  out-sound: "ITEM_ARMOR_EQUIP_LEATHER"
+
+# ---------- 镜头反馈 ----------
+# 开火时的镜头抖动 与 被击中时的屏幕反馈。
+# 这两项是纯视角修改，不需要 ProtocolLib。
+camera:
+  # 开火瞬间的镜头抖动（枪身震动）
+  fire-shake:
+    enabled: true
+    # 基础强度（度）。实际强度 = 本值 × 枪械的 shake-multiplier
+    intensity: 0.55
+    # 持续 tick 数
+    duration-ticks: 4
+    # 每 tick 衰减的强度（让抖动越来越小）
+    decay-per-tick: 0.22
+    # 抖动里"左右（偏航）"分量的占比，0 = 完全不左右晃
+    yaw-ratio: 0.6
+    # 抖动里"向上"分量的占比，0 = 完全不上下晃
+    pitch-up-ratio: 1.0
+
+  # 被子弹击中时的屏幕反馈（抖动 + 音效）
+  hit-feedback:
+    enabled: true
+    # 基础强度（度）
+    intensity: 0.9
+    # 持续 tick 数
+    duration-ticks: 6
+    # 每 tick 衰减的强度
+    decay-per-tick: 0.18
+    # 左右分量占比（受击时晃得比开火更横）
+    yaw-ratio: 0.8
+    # 向上分量占比
+    pitch-up-ratio: 0.7
+    # 音效（解析失败会静默跳过）
+    sound: "ENTITY_PLAYER_HURT"
+    volume: 0.6
+    pitch: 1.2
+
+# ---------- 战术盾牌 ----------
+# 装备在副手、主手拿枪时生效。用左键在三个状态之间循环切换：
+#   收盾(无防护) → 举盾(减伤+减速+可射击+可盾击) → 架盾(近免疫+不能移动) → 收盾
+#
+# 合成配方见下方 recipes.tactical_shield（默认 = 1 个盾牌 + 8 个钻石）。
+# 同一条配方既能"新造"也能"修复"：矩阵里放普通盾牌就造新的，
+# 放已损坏的战术盾牌就修复它，放满耐久的战术盾牌则不产出（不浪费材料）。
+shield:
+  # 总开关
+  enabled: true
+  # 是否要求主手拿着枪才响应盾牌按键。
+  # 保持 true 可以避免"拿着盾牌就没法挖矿/放方块"的困扰。
+  require-gun-in-main-hand: true
+
+  item:
+    material: SHIELD
+    custom-model-data: 1004
+    display-name: "&b&l战术盾牌"
+    # 最大耐久。抵挡伤害会消耗耐久，消耗量 = 挡下的伤害 × loss-per-damage
+    max-durability: 300
+
+  damage-reduction:
+    # 举盾时的正面减伤（0.6 = 挡下 60%）
+    raised: 0.6
+    # 架盾时的正面减伤（0.95 = 挡下 95%）
+    deployed: 0.95
+    # 正面防护扇形的总张角（度）。100 表示前方左右各 50 度以内才算正面，
+    # 超出这个范围（也就是被人绕到侧面/背后）完全不吃减伤。
+    arc-degrees: 100
+    # 每挡下 1 点伤害消耗多少耐久
+    loss-per-damage: 1.0
+    # 耐久归零时的行为：
+    #   disable = 留下破损的盾牌（可以修复）
+    #   destroy = 直接销毁
+    on-break: disable
+
+  # 爆炸伤害减免
+  explosion:
+    enabled: true
+    # 举盾 / 架盾时的爆炸减伤
+    reduction-raised: 0.35
+    reduction-deployed: 0.7
+    # 方块爆炸拿不到明确的来源方向，默认不做方向判定（整个正面都算）
+    ignore-direction: true
+
+  # 举盾 / 架盾时的移速倍率
+  movement:
+    # 举盾：0.55 = 减速 45%，边打边推
+    raised-multiplier: 0.55
+    # 架盾：0.0 = 完全不能移动（这是架盾的代价）
+    deployed-multiplier: 0.0
+
+  # 持盾射击
+  shooting:
+    # 允许在举盾状态下开火的枪械；留空 [] 表示不限制。
+    # 想还原"盾牌只能配手枪"的手感就填 [pistol]。
+    allowed-guns: []
+    # 举盾时的后坐力倍率（盾牌抵住枪身，打得更稳）
+    recoil-multiplier: 0.6
+    # 架盾时是否允许开火（默认不允许，这是架盾换取高减伤的代价）
+    deployed-allow-shooting: false
+
+  # 盾击：潜行 + 左键
+  bash:
+    enabled: true
+    damage: 5.0
+    knockback: 1.1
+    range: 3.0
+    # 盾击扇形的总张角（度）
+    arc-degrees: 90
+    # 冷却 tick（20 tick = 1 秒）。用原版物品冷却显示，快捷栏能看到动画。
+    cooldown-ticks: 30
+    sound: "ITEM_SHIELD_BLOCK"
+
+  # 修复时恢复的耐久；-1 表示直接修满
+  repair-amount: -1
+
+  # 举盾 / 架盾 / 收盾音效
+  raise-sound: "ITEM_ARMOR_EQUIP_IRON"
+  lower-sound: "ITEM_ARMOR_EQUIP_LEATHER"
+
+# ---------- 爆炸投射物（榴弹枪） ----------
+# 只有 weapons.<枪>.explosive: true 的枪会用到这一段。
+explosive:
+  # 投射物初速度（格/tick）。TNT 自带重力，所以会走抛物线。
+  speed: 1.4
+  # 引信时间（tick，20 tick = 1 秒）。到时间就炸；撞到方块会提前引爆。
+  fuse-ticks: 60
+  # 出膛后的撞击检测宽限 tick 数。
+  # 设为 0 时贴着墙开枪会当场把自己炸死，所以留几 tick 的缓冲。
+  impact-grace-ticks: 3
+
+  # 爆炸威力。原版 TNT 是 4.0，同时决定伤害范围与强度。
+  power: 4.0
+
+  # 爆炸是否破坏方块。
+  # ⚠ 默认 false —— 否则玩家可以拿它拆家。想还原原版 TNT 行为就改成 true。
+  break-blocks: false
+
+  # 爆炸是否点燃方块
+  set-fire: false
+
+  # 爆炸是否伤害开枪者自己。
+  # true 更真实（贴脸开火会自伤），false 更友好。
+  damage-shooter: true
+
+# ---------- 烟雾弹 ----------
+# 一个右键投掷的消耗品：落地后在原地生成一团持续一段时间的烟雾，
+# 站在烟雾范围内的玩家/生物会持续回血。
+#
+# 合成配方见下方 recipes.smoke_grenade（默认 = 4 火药 + 4 木炭 + 1 雪球 → 2 个）。
+#
+# 说明：原版客户端没有办法真的遮蔽视野，所以这里的烟雾是【高密度粒子】——
+#       视觉上很浓，但不会真的挡住屏幕。想要更浓就调大 particle-count，
+#       想要更淡就调小它或把 particle-interval-ticks 调大。
+smoke:
+  # 总开关。设为 false 后烟雾弹物品仍然存在（配方和 /gun smoke 照常），
+  # 只是右键不再投掷，避免关功能后玩家还能继续用。
+  enabled: true
+
+  item:
+    # 烟雾弹的物品材质。
+    # 用 SNOWBALL 是因为它在原版里天然就是"右键投掷"，且对绝大多数实体无伤害，
+    # 我们只需要拦下右键自己生成投射物即可，不必手写弹道。
+    material: SNOWBALL
+    # CustomModelData，用于和真雪球区分外观
+    custom-model-data: 3001
+    display-name: "&7&l烟雾弹"
+
+  throw:
+    # 是否【瞬爆】。
+    #   true  = 右键直接在视线落点起烟，没有飞行过程，出手即起烟（推荐）
+    #   false = 投出一枚雪球投射物，按抛物线飞行，落地后才起烟
+    instant: true
+    # 瞬爆时的最远落点距离（格）。视线打不到方块（对着天空扔）时也会退到这个距离。
+    range: 15.0
+    # 投掷模式的初速度（格/tick）。只在 instant: false 时生效。
+    speed: 1.3
+    # 使用冷却（tick，20 tick = 1 秒）。用原版物品冷却显示，快捷栏能看到动画。
+    # 因为冷却挂在 SNOWBALL 这个材质上，所以冷却期间普通雪球也扔不出去。
+    cooldown-ticks: 10
+
+  cloud:
+    # 烟雾半径（格）。同时决定【粒子范围】和【回血范围】。
+    # ⚠ 回血判定是圆柱体：水平 ≤ 半径 且 垂直偏差 ≤ 半径，
+    #   所以站在烟里就会回血，不会因为几格高低差就失效。
+    radius: 8.0
+    # 持续时间（tick，20 tick = 1 秒）。240 = 12 秒。
+    duration-ticks: 240
+    # 主粒子类型。可填枚举名 / minecraft:xxx / 点号写法。
+    # 常用选择：
+    #   CAMPFIRE_COSY_SMOKE   白烟，最像烟幕弹（推荐）
+    #   CAMPFIRE_SIGNAL_SMOKE 更浓更高
+    #   SMOKE_LARGE           原版大烟
+    #   SMOKE_NORMAL          原版小烟（很淡）
+    particle: CAMPFIRE_COSY_SMOKE
+    # 叠加的第二层粒子，让烟更"实"更浓。
+    # 留空 "" 表示不叠加；想更浓可以同时把 particle-count 调大。
+    extra-particle: SMOKE_LARGE
+    # 每次发射的粒子总数（会平均分到各层）。
+    # 120 = 每层 24 个主粒子 + 12 个叠加粒子，视觉上已经相当浓。
+    # 觉得不够浓就往上加，觉得卡就往下降。
+    particle-count: 120
+    # 两次发射的间隔（tick）。1 = 每 tick 都发（最浓，也最吃性能）。
+    particle-interval-ticks: 2
+    # 粒子初速度（让烟雾缓缓上飘）
+    particle-speed: 0.02
+    # 分成几层堆叠成"上小下大的半球"。层数越多越立体，但每层粒子就越少。
+    layers: 5
+
+  heal:
+    # 是否回血
+    enabled: true
+    # 每秒回复的生命值（2.0 = 每秒 1 颗心）
+    amount-per-second: 2.0
+    # 每隔多少 tick 结算一次。只影响"回血的节奏"，不影响总量——
+    # 单次回复量会自动按 每秒回血 × 间隔 ÷ 20 折算。
+    interval-ticks: 10
+    # 是否治疗烟雾里的玩家
+    affect-players: true
+    # 是否治疗烟雾里的非玩家生物（默认 false，避免敌人也被奶）
+    affect-mobs: false
+    # 是否也治疗使用者本人。设为 false 可以做成"只奶队友，不奶自己"。
+    heal-thrower: true
+    # 回血时是否在头顶冒心形粒子，让玩家一眼看出"正在回血"
+    heart-particles: true
+
+  sounds:
+    # 投掷音效与烟雾散开音效（解析失败会静默跳过）
+    throw: "ENTITY_SNOWBALL_THROW"
+    burst: "BLOCK_FIRE_EXTINGUISH"
+
+# ---------- 消息 ----------
+# 可用占位符会在各自条目中注明
+messages:
+  prefix: "&8[&6GunSystem&8] &r"
+  no-permission: "&c你没有权限执行此命令。"
+  player-only: "&c该命令只能由玩家执行。"
+  player-not-found: "&c找不到玩家: &e%player%"
+  # /gun give|ammo 的成功提示
+  give-gun: "&a已给予 &e%player% &a枪械 &e%gun%&a。"
+  give-ammo: "&a已给予 &e%player% &a子弹 &e%bullet% &ax%amount%&a。"
+  give-shield: "&a已给予 &e%player% &a战术盾牌。"
+  give-smoke: "&a已给予 &e%player% &a烟雾弹 &ax%amount%&a。"
+  reload-config: "&a配置已重载。"
+  # 开火 / 换弹相关
+  no-ammo: "&c弹匣已空！按 &eF &c或潜行+右键换弹。"
+  no-bullet-item: "&c你的背包里没有 &e%bullet%&c，无法换弹！"
+  magazine-full: "&e弹匣已经满了。"
+  reloading: "&e正在换弹中..."
+  reload-done: "&a换弹完成。"
+  # 瞄准（潜行 + F 切换）
+  aim-on: "&a[ 已瞄准 ] &7潜行+F 取消"
+  aim-off: "&7[ 已取消瞄准 ]"
+  # 瞄准状态在 ActionBar 里的前缀（%gun% 为枪名）
+  aim-prefix: "&c[瞄准] &r"
+  # 命令用法
+  usage-gun: "&e用法: &f/gun give <玩家> <枪械> &7| &f/gun ammo <玩家> <子弹> <数量> &7| &f/gun shield <玩家> &7| &f/gun smoke <玩家> [数量] &7| &f/gun reload"
+  usage-give: "&e用法: &f/gun give <玩家> <枪械>"
+  usage-ammo: "&e用法: &f/gun ammo <玩家> <子弹> <数量>"
+  usage-shield: "&e用法: &f/gun shield <玩家>"
+  usage-smoke: "&e用法: &f/gun smoke <玩家> [数量]"
+  unknown-gun: "&c未知枪械: &e%gun% &7(可用: pistol, smg, rifle, machine_gun, sniper, grenade_launcher)"
+  unknown-bullet: "&c未知子弹: &e%bullet% &7(可用: pistol_bullet, smg_bullet, rifle_bullet, machine_gun_bullet, sniper_bullet)"
+  # 战术盾牌（%time% 为剩余冷却秒数）
+  shield-broken: "&c盾牌已损毁，先用 8 个钻石修好它。"
+  shield-destroyed: "&c&l盾牌碎了！"
+  shield-no-shooting: "&c架盾状态下无法射击，先左键收盾。"
+  shield-gun-not-allowed: "&c举盾时无法使用这把武器。"
+  shield-bash-need-raise: "&e需要先举盾才能盾击。"
+  shield-bash-cooldown: "&e盾击冷却中 &7(&f%time%s&7)"
+
+# ---------- 武器属性 ----------
+# 六把枪，合成材料与定位一一对应（材料越贵，定位越靠后）：
+#   手枪     伤害 6   射速 4/s   弹匣 12   穿透 0  射程 30   换弹 1.5s  材料 铁锭
+#   冲锋枪   伤害 6   射速 12/s  弹匣 30   穿透 0  射程 35   换弹 2.0s  材料 铜锭
+#   步枪     伤害 8   射速 8/s   弹匣 30   穿透 1  射程 50   换弹 2.5s  材料 钻石
+#   机关枪   伤害 9   射速 10/s  弹匣 100  穿透 2  射程 60   换弹 5.0s  材料 钻石 + 下界合金锭
+#   狙击枪   伤害 95  射速 1/s   弹匣 5    穿透 3  射程 100  换弹 3.5s  材料 下界合金锭
+#   榴弹枪   伤害(爆炸) 射速 1/s 弹匣 6    穿透 0  射程 60   换弹 4.0s  弹药 原版 TNT
+weapons:
+  pistol:
+    display-name: "&b手枪"
+    # CustomModelData，用于区分不同枪械的外观
+    custom-model-data: 1001
+    # 基础伤害（最终伤害 = 基础伤害 × 距离衰减系数 + 子弹加成）
+    damage: 6.0
+    # 射速（发/秒），内部会换算成毫秒冷却
+    fire-rate: 4.0
+    # 弹匣容量
+    magazine-size: 12
+    # 可穿透的敌人数（0 = 不穿透）
+    penetration: 0
+    # 最大射程（格）
+    range: 30.0
+    # 换弹时间（秒）
+    reload-time: 1.5
+    # 距离衰减：range 格内满伤害
+    falloff-start: 15.0
+    # 超过 falloff-start 后每格衰减的百分比（0.05 = 5%）
+    falloff-per-block: 0.05
+    # 最低伤害系数，避免远距离完全无伤害
+    falloff-min-multiplier: 0.1
+    # 后坐力（视角上抬的俯仰角，单位：度）
+    # 已削弱 30%（原始 2.0），手感更轻快
+    recoil: 1.4
+    # 瞄准变焦倍率（1.0 = 不变焦）。需要 ProtocolLib 才真的拉近视野。
+    # 手枪只有机械瞄具，所以倍率很小。
+    zoom: 1.25
+    # 开火镜头抖动倍率（乘以 camera.fire-shake.intensity）
+    shake-multiplier: 1.0
+    # 使用的子弹类型（对应 bullets 下的键名）
+    bullet: pistol_bullet
+    # 材质（鞘翅，配合 CustomModelData 做枪械模型）
+    material: CROSSBOW
+    # 每穿透一个敌人伤害衰减的比例（0.2 = 20%）
+    penetration-damage-loss: 0.2
+    # 音效
+    sounds:
+      # 1.20.1 里弩的射击音效叫 ITEM_CROSSBOW_SHOOT。
+      # 旧版配置里的 "ITEM_TRIGGER_CROSSBOW" 是不存在的名字，
+      # 会导致手枪开火完全没有声音（插件对无效音效是静默跳过的）。
+      shoot: "ITEM_CROSSBOW_SHOOT"
+      empty: "BLOCK_LEVER_CLICK"
+      reload: "ITEM_ARMOR_EQUIP_IRON"
+      hit-entity: "ENTITY_ARROW_HIT"
+      hit-block: "BLOCK_STONE_BREAK"
+
+  rifle:
+    display-name: "&a步枪"
+    custom-model-data: 1002
+    damage: 8.0
+    fire-rate: 8.0
+    magazine-size: 30
+    penetration: 1
+    range: 50.0
+    reload-time: 2.5
+    falloff-start: 25.0
+    falloff-per-block: 0.03
+    falloff-min-multiplier: 0.1
+    # 后坐力（视角上抬的俯仰角，单位：度）
+    # 已削弱 40%（原始 4.0），连射时更好压
+    recoil: 2.4
+    # 瞄准变焦倍率（红点/低倍镜）
+    zoom: 1.5
+    # 开火镜头抖动倍率
+    shake-multiplier: 1.0
+    bullet: rifle_bullet
+    material: CROSSBOW
+    penetration-damage-loss: 0.2
+    sounds:
+      shoot: "ENTITY_FIREWORK_ROCKET_BLAST"
+      empty: "BLOCK_LEVER_CLICK"
+      reload: "ITEM_ARMOR_EQUIP_IRON"
+      hit-entity: "ENTITY_ARROW_HIT"
+      hit-block: "BLOCK_STONE_BREAK"
+
+  sniper:
+    display-name: "&c&l狙击枪"
+    custom-model-data: 1003
+    # 基础伤害。配合狙击弹 +5 加成 = 100 实际伤害。
+    damage: 95.0
+    fire-rate: 1.0
+    magazine-size: 5
+    penetration: 3
+    range: 100.0
+    reload-time: 3.5
+    falloff-start: 80.0
+    falloff-per-block: 0.01
+    falloff-min-multiplier: 0.1
+    # 后坐力（视角上抬的俯仰角，单位：度）
+    # 只小幅削弱 12.5%（原始 8.0），保留狙击枪的沉重感
+    recoil: 7.0
+    # 瞄准变焦倍率（高倍狙击镜）
+    zoom: 4.0
+    # 开火镜头抖动倍率（重枪开火时镜头晃得更明显）
+    shake-multiplier: 1.6
+    bullet: sniper_bullet
+    material: CROSSBOW
+    penetration-damage-loss: 0.2
+    sounds:
+      shoot: "ENTITY_DRAGON_FIREBALL_EXPLODE"
+      empty: "BLOCK_LEVER_CLICK"
+      reload: "ITEM_ARMOR_EQUIP_IRON"
+      hit-entity: "ENTITY_ARROW_HIT"
+      hit-block: "BLOCK_STONE_BREAK"
+
+  # 冲锋枪：便宜的全自动入门枪。
+  # 合成材料是铜锭（见下方 recipes.smg），单发伤害低但泼水快，射程短。
+  smg:
+    display-name: "&e&l冲锋枪"
+    custom-model-data: 1005
+    damage: 6.0
+    # 射速 12 发/秒，是目前最快的
+    fire-rate: 12.0
+    magazine-size: 30
+    # 不穿透
+    penetration: 0
+    range: 35.0
+    reload-time: 2.0
+    # 12 格内满伤害，之后每格 -6%（近距离武器）
+    falloff-start: 12.0
+    falloff-per-block: 0.06
+    falloff-min-multiplier: 0.1
+    # 后坐力最小（射速已经很快了，再大就没法压）
+    recoil: 1.2
+    zoom: 1.3
+    # 抖动比手枪还轻
+    shake-multiplier: 0.8
+    bullet: smg_bullet
+    material: CROSSBOW
+    penetration-damage-loss: 0.2
+    sounds:
+      shoot: "ENTITY_ARROW_SHOOT"
+      empty: "BLOCK_LEVER_CLICK"
+      reload: "ITEM_ARMOR_EQUIP_IRON"
+      hit-entity: "ENTITY_ARROW_HIT"
+      hit-block: "BLOCK_STONE_BREAK"
+
+  # 机关枪：阵地压制。
+  # 合成材料上下为下界合金锭、左右为钻石（见下方 recipes.machine_gun），
+  # 是目前最贵的一把。100 发弹匣 + 穿透 2，代价是 5 秒换弹与很大的后坐力。
+  machine_gun:
+    display-name: "&6&l机关枪"
+    custom-model-data: 1006
+    damage: 9.0
+    fire-rate: 10.0
+    magazine-size: 100
+    # 可以一路扫穿 2 个敌人
+    penetration: 2
+    range: 60.0
+    # 换弹很慢，这是它的主要代价
+    reload-time: 5.0
+    falloff-start: 30.0
+    falloff-per-block: 0.03
+    falloff-min-multiplier: 0.1
+    # 后坐力很大，连射必须主动压枪
+    recoil: 3.2
+    zoom: 1.5
+    # 抖动仅次于狙击枪
+    shake-multiplier: 1.4
+    bullet: machine_gun_bullet
+    material: CROSSBOW
+    penetration-damage-loss: 0.2
+    sounds:
+      shoot: "ENTITY_FIREWORK_ROCKET_BLAST"
+      empty: "BLOCK_LEVER_CLICK"
+      reload: "ITEM_ARMOR_EQUIP_IRON"
+      hit-entity: "ENTITY_ARROW_HIT"
+      hit-block: "BLOCK_STONE_BREAK"
+
+  # 榴弹枪：发射真正的 TNT 投射物。
+  # 与其它枪最大的不同：
+  #   1. 它不使用自定义子弹，而是用 ammo-item 指定【原版 TNT】当弹药
+  #      （原版物品不带任何自定义数据，可以和普通 TNT 正常堆叠）
+  #   2. explosive: true 表示开火生成一枚 TNT 实体飞出去，而不是瞬时射线
+  #   3. damage 字段不参与计算——伤害完全来自爆炸，威力见下方 explosive.power
+  grenade_launcher:
+    display-name: "&4&l榴弹枪"
+    custom-model-data: 1007
+    # 不参与伤害计算（爆炸伤害由 explosive.power 决定），保留字段只为配置统一
+    damage: 0.0
+    fire-rate: 1.0
+    magazine-size: 6
+    penetration: 0
+    range: 60.0
+    reload-time: 4.0
+    falloff-start: 60.0
+    falloff-per-block: 0.0
+    falloff-min-multiplier: 1.0
+    # 重武器，后坐力很大
+    recoil: 5.0
+    zoom: 1.6
+    # 抖动最大
+    shake-multiplier: 1.8
+    # 用原版 TNT 当弹药（与 bullet 二选一，同时写以 ammo-item 为准）
+    ammo-item: TNT
+    # 发射爆炸投射物
+    explosive: true
+    material: CROSSBOW
+    penetration-damage-loss: 0.2
+    sounds:
+      shoot: "ENTITY_GENERIC_EXPLODE"
+      empty: "BLOCK_LEVER_CLICK"
+      reload: "ITEM_ARMOR_EQUIP_IRON"
+      hit-entity: "ENTITY_ARROW_HIT"
+      hit-block: "BLOCK_STONE_BREAK"
+
+# ---------- 子弹属性 ----------
+# 子弹是普通物品，通过 CustomModelData 区分，需要在背包里持有才能开火/换弹。
+bullets:
+  pistol_bullet:
+    display-name: "&7手枪弹"
+    custom-model-data: 2001
+    # 基础伤害加成（加在枪械基础伤害上，再乘距离衰减）
+    damage-bonus: 0.0
+    material: FLINT
+    # 命中时附加的药水效果（留空 = 无）
+    effects: []
+
+  rifle_bullet:
+    display-name: "&a步枪弹"
+    custom-model-data: 2002
+    damage-bonus: 2.0
+    material: FLINT
+    effects: []
+
+  sniper_bullet:
+    display-name: "&c狙击弹"
+    custom-model-data: 2003
+    damage-bonus: 5.0
+    material: FLINT
+    # 命中时附带 2 秒缓慢 I（SLOW: 持续时间 tick, 等级 amplifier，0 = I 级）
+    effects:
+      - type: SLOW
+        duration: 40
+        amplifier: 0
+
+  smg_bullet:
+    display-name: "&e冲锋弹"
+    custom-model-data: 2004
+    damage-bonus: 1.0
+    material: FLINT
+    effects: []
+
+  machine_gun_bullet:
+    display-name: "&6机关枪弹"
+    custom-model-data: 2005
+    damage-bonus: 3.0
+    material: FLINT
+    effects: []
+
+# ---------- 合成配方 ----------
+#
+# 一、枪械配方（3x3）
+# 统一形状（S = 结构材料, C = 弩/基底, R = 红石）：
+#   R S R
+#   S C S
+#   R S R
+# 合成后弩消失，生成对应的枪械（Unbreakable = true）。
+#
+# 二、子弹配方（3x3）
+# 统一形状（A = 箭/基底, G = 火药, C = 铜锭, M = 金属材料）：
+#   G C G
+#   M A M
+#   G C G
+# 即"四角火药 + 上下铜锭 + 左右金属材料 + 中心一支箭"，
+# 一次合成产出 16 发（数量见 settings.default-bullet-amount）。
+#
+# result-amount 说明：
+#   枪械固定 1（一次合成出一把），不要改大——一发放不下两把。
+#   子弹默认取 settings.default-bullet-amount（默认 16），也可以在
+#   下面对应子弹的配方里单独写 result-amount 覆盖它。
+#   注意单堆上限就是 64，写超过 64 会被自动修正为 64 并在控制台警告。
+recipes:
+  # ----- 战术盾牌 -----
+  # 1 个盾牌 + 8 个钻石围一圈。
+  # 同一条配方兼顾"新造"和"修复"：
+  #   矩阵里放【普通盾牌】        → 产出一个全新的战术盾牌
+  #   矩阵里放【已损坏的战术盾牌】 → 产出修复后的战术盾牌
+  #   矩阵里放【满耐久的战术盾牌】 → 不产出（避免白白浪费钻石）
+  # 想改修复成本就改这里的材料，想改修复量就改 shield.repair-amount。
+  tactical_shield:
+    enabled: true
+    result-amount: 1
+    shape:
+      - "DDD"
+      - "DSD"
+      - "DDD"
+    ingredients:
+      D: DIAMOND
+      S: SHIELD
+
+  # ----- 枪械 -----
+  pistol:
+    enabled: true
+    # result-amount: 一次合成产出几个（枪械固定 1）
+    result-amount: 1
+    shape:
+      - "RSR"
+      - "SCS"
+      - "RSR"
+    ingredients:
+      R: REDSTONE
+      S: IRON_INGOT
+      C: CROSSBOW
+
+  rifle:
+    enabled: true
+    result-amount: 1
+    shape:
+      - "RSR"
+      - "SCS"
+      - "RSR"
+    ingredients:
+      R: REDSTONE
+      S: DIAMOND
+      C: CROSSBOW
+
+  sniper:
+    enabled: true
+    result-amount: 1
+    shape:
+      - "RSR"
+      - "SCS"
+      - "RSR"
+    ingredients:
+      R: REDSTONE
+      S: NETHERITE_INGOT
+      C: CROSSBOW
+
+  # 冲锋枪：材料栏位（上下左右四格）全部换成铜锭。
+  #   R S R     R = 红石
+  #   S C S     S = 铜锭      ← 四格材料位
+  #   R S R     C = 弩
+  smg:
+    enabled: true
+    result-amount: 1
+    shape:
+      - "RSR"
+      - "SCS"
+      - "RSR"
+    ingredients:
+      R: REDSTONE
+      S: COPPER_INGOT
+      C: CROSSBOW
+
+  # 机关枪：材料栏位拆成两种——
+  #   上下两格 = 下界合金锭
+  #   左右两格 = 钻石
+  #   R N R     R = 红石
+  #   D C D     N = 下界合金锭（上、下）
+  #   R N R     D = 钻石（左、右）
+  #             C = 弩
+  machine_gun:
+    enabled: true
+    result-amount: 1
+    shape:
+      - "RNR"
+      - "DCD"
+      - "RNR"
+    ingredients:
+      R: REDSTONE
+      N: NETHERITE_INGOT
+      D: DIAMOND
+      C: CROSSBOW
+
+  # 榴弹枪：中间弩，四角钻石，上火药，下铁锭，左右铜锭。
+  #   D G D     D = 钻石（四角）
+  #   C X C     G = 火药（上）
+  #   D I D     I = 铁锭（下）
+  #             C = 铜锭（左、右）
+  #             X = 弩（中心）
+  # 注意：榴弹枪没有对应的子弹配方，它的弹药是原版 TNT。
+  grenade_launcher:
+    enabled: true
+    result-amount: 1
+    shape:
+      - "DGD"
+      - "CXC"
+      - "DID"
+    ingredients:
+      D: DIAMOND
+      G: GUNPOWDER
+      C: COPPER_INGOT
+      I: IRON_INGOT
+      X: CROSSBOW
+
+  # ----- 烟雾弹 -----
+  # 4 个火药（四角）+ 4 个木炭（上下左右）+ 1 个雪球（中心） → 2 个烟雾弹。
+  #   G C G     G = 火药（起爆/推进）
+  #   C S C     C = 木炭（烟源）
+  #   G C G     S = 雪球（弹体，也就是产物本身）
+  # 火药负责"炸开"，木炭负责"出烟"，雪球是烟雾弹的载体。
+  # 一次产出 2 个：烟雾弹是消耗品，一次只出一个太肝了。
+  smoke_grenade:
+    enabled: true
+    result-amount: 2
+    shape:
+      - "GCG"
+      - "CSC"
+      - "GCG"
+    ingredients:
+      G: GUNPOWDER
+      C: CHARCOAL
+      S: SNOWBALL
+
+  # ----- 子弹 -----
+  # 形状说明：四角为火药，左右为金属材料，上下为铜锭，中心为箭
+  # 产出数量：优先用各自的 result-amount，缺省则用 settings.default-bullet-amount
+  #   G C G
+  #   M A M
+  #   G C G
+  # 手枪弹：1 支箭 + 2 铁锭 + 2 铜锭 + 4 火药 → result-amount 发
+  pistol_bullet:
+    enabled: true
+    result-amount: 16
+    shape:
+      - "GCG"
+      - "MAM"
+      - "GCG"
+    ingredients:
+      G: GUNPOWDER
+      C: COPPER_INGOT
+      M: IRON_INGOT
+      A: ARROW
+
+  # 步枪弹：1 支箭 + 2 钻石 + 2 铜锭 + 4 火药 → result-amount 发
+  rifle_bullet:
+    enabled: true
+    result-amount: 16
+    shape:
+      - "GCG"
+      - "MAM"
+      - "GCG"
+    ingredients:
+      G: GUNPOWDER
+      C: COPPER_INGOT
+      M: DIAMOND
+      A: ARROW
+
+  # 狙击弹：1 支箭 + 2 下界合金锭 + 2 铜锭 + 4 火药 → result-amount 发
+  sniper_bullet:
+    enabled: true
+    result-amount: 16
+    shape:
+      - "GCG"
+      - "MAM"
+      - "GCG"
+    ingredients:
+      G: GUNPOWDER
+      C: COPPER_INGOT
+      M: NETHERITE_INGOT
+      A: ARROW
+
+  # 冲锋弹：材料栏位同样是铜锭，所以四格边中位全部是铜锭。
+  #   G C G     G = 火药
+  #   C A C     C = 铜锭（上下 + 左右）
+  #   G C G     A = 箭
+  smg_bullet:
+    enabled: true
+    result-amount: 16
+    shape:
+      - "GCG"
+      - "CAC"
+      - "GCG"
+    ingredients:
+      G: GUNPOWDER
+      C: COPPER_INGOT
+      A: ARROW
+
+  # 机关枪弹：跟枪一样把材料栏位拆成两种——
+  #   上下两格 = 下界合金锭
+  #   左右两格 = 钻石
+  #   G N G     G = 火药
+  #   D A D     N = 下界合金锭（上、下）
+  #   G N G     D = 钻石（左、右）
+  #             A = 箭
+  machine_gun_bullet:
+    enabled: true
+    result-amount: 16
+    shape:
+      - "GNG"
+      - "DAD"
+      - "GNG"
+    ingredients:
+      G: GUNPOWDER
+      N: NETHERITE_INGOT
+      D: DIAMOND
+      A: ARROW

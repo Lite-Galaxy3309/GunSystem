@@ -1,0 +1,40 @@
+name: GunSystem
+version: '${project.version}'
+main: com.yourname.gunsystem.GunSystem
+api-version: '1.20'
+description: Gun / firearm system for Paper 1.20.1 (PDC + CustomModelData based)
+authors: [yourname]
+website: https://github.com/
+
+# ---------- 可选依赖 ----------
+# ProtocolLib 是**软依赖**：装了才有"真实 FOV 变焦"，
+# 没装插件照常启动，只是变焦失效（其它功能完全不受影响）。
+# 声明 softdepend 可以保证 ProtocolLib 先于本插件启用，
+# 这样我们在 onEnable 里就能安全地注册数据包监听器。
+softdepend: [ProtocolLib]
+
+# ---------- 命令注册 ----------
+commands:
+  gun:
+    description: GunSystem 管理命令
+    usage: |
+      /gun give <玩家> <枪械> - 给予枪械
+      /gun ammo <玩家> <子弹> <数量> - 给予子弹
+      /gun shield <玩家> - 给予战术盾牌
+      /gun smoke <玩家> [数量] - 给予烟雾弹
+      /gun reload - 重载配置
+    aliases: [guns, gunsystem, gs]
+    permission: gunsystem.use
+    permission-message: '&c你没有权限使用该命令。'
+
+# ---------- 权限节点 ----------
+permissions:
+  gunsystem.use:
+    description: 允许使用枪械与战术盾牌（开火、换弹、举盾、盾击）
+    default: true
+  gunsystem.admin:
+    description: 允许使用 /gun 管理命令
+    default: op
+    children:
+      # OP 默认同时拥有普通使用权限
+      gunsystem.use: true

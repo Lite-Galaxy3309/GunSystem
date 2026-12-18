@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.yourname</groupId>
+    <artifactId>GunSystem</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>GunSystem</name>
+    <description>Gun / firearm system for Paper 1.20.1 (no third-party plugins required)</description>
+
+    <properties>
+        <!--
+            Source level 21 as required by the task specification.
+            The Paper 1.20.1 API itself is compiled for Java 17 bytecode, but
+            javac 21 accepts those class files happily, and Paper 1.20.1 runs on
+            Java 17+ so a release-21 plugin jar loads on Java 21 / 25 servers.
+        -->
+        <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <repositories>
+        <!-- Paper API repository -->
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!--
+            The Paper server provides this at runtime, so it is "provided":
+            it is compiled against but never shaded into the output jar.
+        -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>1.20.1-R0.1-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            ProtocolLib is an OPTIONAL soft dependency.
+
+            It is only used for the "real" FOV zoom while aiming: plain
+            Bukkit/Paper has no API to change the client's field of view, so
+            intercepting the abilities packet is the only way.
+
+            scope = system    ->  resolved from the local jar below instead of
+                                  a repository (ProtocolLib is not on Maven
+                                  Central), and never bundled into our jar.
+            systemPath        ->  the jar the user placed in the workspace.
+
+            The code never touches ProtocolLib classes unless the plugin is
+            actually installed; see com.yourname.gunsystem.compat.ProtocolBridge
+            for the soft-depend handling. If ProtocolLib is missing, GunSystem
+            still starts and simply skips the FOV zoom.
+        -->
+        <dependency>
+            <groupId>com.comphenix.protocol</groupId>
+            <artifactId>ProtocolLib</artifactId>
+            <version>5.1.0</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/../../server/ProtocolLib.jar</systemPath>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.name}-${project.version}</finalName>
+
+        <resources>
+            <!-- plugin.yml gets ${project.version} substituted into it -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>plugin.yml</include>
+                </includes>
+            </resource>
+            <!-- Everything else (config.yml, ...) is copied verbatim, UTF-8 -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>plugin.yml</exclude>
+                </excludes>
+            </resource>
+        </resources>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <release>${java.version}</release>
+                    <encoding>UTF-8</encoding>
+                    <compilerArgs>
+                        <arg>-Xlint:all,-serial,-processing</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Built-For>Paper 1.20.1</Built-For>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+
+            <!-- Nothing to unit test; skip surefire so the build stays fast/offline -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.6.0</version>
+                <configuration>
+                    <skipTests>true</skipTests>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
